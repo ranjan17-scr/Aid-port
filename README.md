@@ -1,5 +1,5 @@
 # Aid-port
-Disaster incident clustering and hotspot detection system with live location tracking and face detection using OpenCV 5.\
+Disaster incident clustering and hotspot detection system with live location tracking and face detection using OpenCV.\
 Simple UI to emphasize on the functionality.
 ## Render web : https://aid-port.onrender.com/
 
