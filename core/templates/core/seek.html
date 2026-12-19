@@ -1,0 +1,46 @@
+{% extends "core/base.html" %}{% block c %}
+<div class="split"><div style="padding-top:12px"><h1>Need help? Report it here.</h1>
+<p class="mut" style="font-size:17px">Your report reaches the nearest RPF team and is prioritised by how many people around you are affected.</p>
+<ul class="steps"><li><b>1</b>Enter your postal code so we can place you in a response zone.</li><li><b>2</b>Take a live photo of your surroundings. Photos from your gallery are not accepted.</li><li><b>3</b>Send the request. Officers are routed to the busiest zones first.</li></ul></div>
+{% if existing %}<div class="card"><h2>Request received</h2><p class="mut">You have an open request, so a new one cannot be submitted yet.</p>
+<p><b>Zone {{zone}}</b><br><span class="mut">Postal code {{existing.pincode}}, sent {{existing.created|date:"d M, H:i"}}</span></p><img src="{{existing.image.url}}" style="width:100%;border-radius:12px" alt="Your photo">
+<p class="mut" style="margin-bottom:0">You can submit again once the RPF marks it resolved.</p></div>{% else %}<form method="post" class="card">{% csrf_token %}
+<label>Postal code</label><input name="pincode" id="pin" inputmode="numeric" maxlength="6" required placeholder="e.g. 560001" autocomplete="off">
+<div style="display:flex;gap:10px;align-items:center;margin:-6px 0 14px"><button type="button" id="gpsbtn" class="ghost" style="padding:8px 14px">Use live location</button><span id="loc" class="mut" style="font-size:13px">Enter your 6-digit code.</span></div>
+<input type="hidden" name="acc" id="acc"><input type="hidden" name="src" id="src"><input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon"><input type="hidden" name="image_data" id="img">
+<label>Mobile number</label><input name="phone" id="phone" inputmode="numeric" maxlength="10" required placeholder="10-digit number">
+<label>Live photo</label>
+<div class="cam" id="cam"><video id="vid" autoplay playsinline muted hidden></video><img id="shot" hidden alt="Captured photo"><span id="camMsg" style="padding:20px">Camera is off</span></div>
+<div style="display:flex;gap:10px;margin-bottom:14px"><button type="button" id="start">Open camera</button><button type="button" id="snap" class="ghost" hidden>Capture</button><button type="button" id="retake" class="ghost" hidden>Retake</button></div>
+<label>What is happening? (optional)</label><textarea name="note" rows="2" maxlength="300"></textarea>
+<button id="send" style="width:100%" disabled>Send request</button></form>{% endif %}</div>{% endblock %}
+{% block js %}{% if not existing %}<script>
+const $=id=>document.getElementById(id);let stream,gpsOk=false;
+function ready(){$('send').disabled=!($('img').value&&$('lat').value)}
+function gps(){return new Promise(res=>{
+ if(!navigator.geolocation){res(false);return}
+ navigator.geolocation.getCurrentPosition(p=>{$('lat').value=p.coords.latitude;$('lon').value=p.coords.longitude;$('acc').value=p.coords.accuracy;$('src').value='gps';gpsOk=true;
+  $('loc').textContent='Live location captured (within '+Math.round(p.coords.accuracy)+' m).';ready();res(true)},
+  ()=>res(false),{enableHighAccuracy:true,timeout:15000,maximumAge:0})})}
+async function postal(){
+ if(gpsOk||!/^\d{6}$/.test($('pin').value))return;
+ $('loc').textContent='Locating from postal code...';
+ try{const r=await fetch(`https://nominatim.openstreetmap.org/search?postalcode=${$('pin').value}&country=India&format=json&limit=1`);const d=await r.json();
+  if(d[0]){$('lat').value=d[0].lat;$('lon').value=d[0].lon;$('src').value='postal';$('acc').value='';$('loc').textContent='Approximate location from postal code. Allow live location for better accuracy.';ready();return}}catch(e){}
+ $('loc').textContent='Could not locate this code.'}
+$('pin').addEventListener('input',postal);
+$('gpsbtn').onclick=async()=>{$('loc').textContent='Requesting live location...';if(!await gps()){$('loc').textContent='Live location unavailable. Allow location access, or enter a postal code.';postal()}};
+window.addEventListener('load',()=>$('gpsbtn').click());
+$('start').onclick=async()=>{
+ if(!navigator.mediaDevices?.getUserMedia){$('camMsg').textContent='Camera needs a secure connection (HTTPS or localhost).';return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  $('vid').srcObject=stream;$('vid').hidden=false;$('shot').hidden=true;$('camMsg').hidden=true;
+  $('start').hidden=true;$('snap').hidden=false;$('retake').hidden=true}
+ catch(e){$('camMsg').textContent='Camera permission denied. Allow camera access to continue.'}
+};
+$('snap').onclick=()=>{const v=$('vid'),k=Math.min(1,1280/v.videoWidth),c=document.createElement('canvas');
+ c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+ const u=c.toDataURL('image/jpeg',.8);$('img').value=u;$('shot').src=u;$('shot').hidden=false;$('vid').hidden=true;
+ stream.getTracks().forEach(t=>t.stop());$('snap').hidden=true;$('retake').hidden=false;gps();ready()};
+$('retake').onclick=()=>{$('img').value='';ready();$('start').click()};
+</script>{% endif %}{% endblock %}

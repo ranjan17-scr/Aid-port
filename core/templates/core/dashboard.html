@@ -1,0 +1,19 @@
+{% extends "core/base.html" %}{% block c %}
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Hotspots</h2>
+<form method="post" action="{% url 'duty' %}">{% csrf_token %}<button class="{% if not off.on_duty %}ghost{% endif %}" style="margin:0">{% if off.on_duty %}On duty (tap to go off duty){% else %}Go on duty{% endif %}</button></form></div>
+<div class="stats four"><div><b>{{total}}</b><span class="mut"> Open reports</span></div><div><b>{{people}}</b><span class="mut"> People affected</span></div><div><b>{{zones|length}}</b><span class="mut"> Active zones</span></div><div><b>{{duty}}</b><span class="mut"> Officers on duty</span></div></div>
+<div id="map"></div>
+<table><tr><th>#</th><th>Zone</th><th>Reports</th><th>People</th><th>Suggested officers</th><th>Images</th><th></th></tr>
+{% for z in zones %}<tr><td>{{forloop.counter}}</td><td><b>{{z.label}}</b><br><span class="mut" style="font-size:13px">{{z.place}}</span></td><td><b>{{z.n}}</b></td><td><b>{{z.people}}</b></td><td>{{z.officers}}</td>
+<td>{% for i in z.imgs %}<img class="thumb" src="{{i.image.url}}">{% endfor %}</td><td><a href="{% url 'zone' z.q z.r %}">Open</a></td></tr>
+{% empty %}<tr><td colspan="7" class="mut">No open reports.</td></tr>{% endfor %}</table>
+<p class="mut" style="margin-top:20px">On duty: {% for o in roster %}{{o}}{% if not forloop.last %}, {% endif %}{% empty %}nobody yet{% endfor %}</p>
+{{mapdata|json_script:"zd"}}{% endblock %}
+{% block js %}<script>
+const Z=JSON.parse(document.getElementById('zd').textContent),m=L.map('map');
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(m);
+const mx=Math.max(1,...Z.map(z=>z.people));const g=[];
+Z.forEach(z=>{const p=L.polygon(z.poly,{color:'#c0392b',weight:1,fillOpacity:.15+.6*z.people/mx}).addTo(m);
+ p.bindTooltip(`${z.label}: ${z.n} reports, ${z.people} people, ${z.officers} officers`);p.on('click',()=>location='/rpf/zone/'+z.q+'/'+z.r+'/');g.push(p)});
+g.length?m.fitBounds(L.featureGroup(g).getBounds().pad(.5)):m.setView([12.97,77.59],10);
+</script>{% endblock %}

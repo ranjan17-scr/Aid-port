@@ -1,0 +1,2 @@
+{% extends "core/base.html" %}{% block c %}<h2>Register RPF officer</h2>
+<form method="post" style="max-width:340px">{% csrf_token %}{{form.as_p}}<p><label>RPF invite code</label><input name="code" required></p><button>Create account</button></form>{% endblock %}
