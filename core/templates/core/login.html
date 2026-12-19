@@ -1,2 +1,2 @@
-{% extends "core/base.html" %}{% block c %}<h2>RPF login</h2>
+{% extends "core/base.html" %}{% block c %}<h2>NDRF login</h2>
 <form method="post" style="max-width:340px">{% csrf_token %}{{form.as_p}}<button>Log in</button> <a class="mut" href="{% url 'signup' %}">Register</a></form>{% endblock %}
