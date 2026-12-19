@@ -1,7 +1,7 @@
 # Aid-port
 Disaster incident clustering and hotspot detection system with live location tracking and face detection using OpenCV.\
 A dual-interface web platform where affected citizens report disasters with live images and GPS location or Postal code, while NDRF teams receive a consolidated map view to monitor hotspots and deploy resources to the right zones instantly.\
-Simple UI to emphasize on the functionality for both the sides.\
+Simple UI to emphasize on the functionality for both the sides.
 
 ## Features :
 - Divides the map into hexagonal zones of about 11sq.km areas for accessibility.
