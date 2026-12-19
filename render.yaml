@@ -1,0 +1,27 @@
+databases:
+  - name: aidport-db
+    plan: free
+    databaseName: aidport
+    user: aidport
+services:
+  - type: web
+    name: aid-port
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py migrate --noinput
+    startCommand: gunicorn aidport.wsgi:application --workers 1 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DEBUG
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: RPF_INVITE_CODE
+        sync: false
+      - key: REF_LAT
+        value: "13.0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aidport-db
+          property: connectionString
