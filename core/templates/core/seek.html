@@ -17,7 +17,7 @@ body.offline .app{opacity:.3;filter:grayscale(1);pointer-events:none;user-select
 <div class="offline-note" id="offline" hidden>You are offline. Reporting needs internet and is paused. The helpline above still works: call now.</div>
 <a class="callbar" href="tel:+919711077372">Call helpline 9711077372</a>
 <div class="split app"><div style="padding-top:12px"><h1>Need help? Report it here.</h1>
-<p class="mut" style="font-size:17px">Your report reaches the nearest RPF team and is prioritised by how many people around you are affected.</p>
+<p class="mut" style="font-size:17px">Your report reaches the nearest NDRF team and is prioritised by how many people around you are affected.</p>
 <ul class="steps"><li><b>1</b>Enter your postal code so we can place you in a response zone.</li><li><b>2</b>Take a live photo of your surroundings. Photos from your gallery are not accepted.</li><li><b>3</b>Send the request. Officers are routed to the busiest zones first.</li></ul></div>
 {% if existing %}<div class="card"><h2>Request received</h2><p class="mut">You have an open request, so a new one cannot be submitted yet.</p>
 <p><b>Zone {{zone}}</b><br><span class="mut">Postal code {{existing.pincode}}, sent {{existing.created|date:"d M, H:i"}}</span></p><img src="{{existing.image.url}}" style="width:100%;border:2px solid var(--line)" alt="Your photo">
