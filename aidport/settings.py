@@ -21,7 +21,7 @@ USE_DB_STORAGE = bool(ENV.get("DATABASE_URL"))
 STORAGES = {"default": {"BACKEND": "core.storage.DatabaseStorage" if USE_DB_STORAGE else "django.core.files.storage.FileSystemStorage"},
             "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}
 MEDIA_URL = "/media/"; MEDIA_ROOT = BASE_DIR / "media"
-LOGIN_URL = "/rpf/login/"; LOGIN_REDIRECT_URL = "/rpf/"
+LOGIN_URL = "/ndrf/login/"; LOGIN_REDIRECT_URL = "/ndrf/"
 USE_TZ = True; TIME_ZONE = "Asia/Kolkata"
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -29,4 +29,4 @@ if not DEBUG:
 # --- Aid-port config ---
 HEX_AREA_KM2 = float(ENV.get("HEX_AREA_KM2", 11))   # target zone area (10-12 sq km)
 REF_LAT = float(ENV.get("REF_LAT", 13.0))           # reference latitude, set near your district
-RPF_INVITE_CODE = ENV.get("RPF_INVITE_CODE", "RPF2026")
+NDRF_INVITE_CODE = ENV.get("NDRF_INVITE_CODE") or ENV.get("RPF_INVITE_CODE", "NDRF2026")  # old RPF_INVITE_CODE name still works
