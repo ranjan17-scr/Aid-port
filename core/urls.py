@@ -3,6 +3,8 @@ from django.contrib.auth import views as av
 from . import views as v
 urlpatterns = [
  path("", v.seek, name="seek"),
+ path("api/report/", v.api_report, name="api_report"),
+ path("sw.js", v.service_worker, name="sw"),
  path("ndrf/", v.dashboard, name="dashboard"),
  path("ndrf/login/", av.LoginView.as_view(template_name="core/login.html"), name="login"),
  path("ndrf/logout/", av.LogoutView.as_view(next_page="/"), name="logout"),
