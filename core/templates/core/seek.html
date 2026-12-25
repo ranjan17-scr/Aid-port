@@ -1,16 +1,17 @@
 {% extends "core/base.html" %}{% block c %}
 <style>
-.help{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;background:var(--red);color:#000;border:3px solid #fff;box-shadow:8px 8px 0 #fff;padding:20px 24px;margin-bottom:34px;animation:beat 1.8s ease-in-out infinite}
-.help small{font:700 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;display:block}
-.help .num{display:block;font:400 clamp(30px,7vw,54px)/1.05 var(--head);letter-spacing:-.01em;margin:4px 0}
-.help .call{background:#000;color:#fff;border:3px solid #000;padding:16px 30px;font:700 18px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;box-shadow:5px 5px 0 #fff;display:inline-block}
-.help .call:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 #fff}
-@keyframes beat{0%,100%{box-shadow:8px 8px 0 #fff}50%{box-shadow:8px 8px 0 #fff,0 0 0 7px rgba(255,31,31,.4)}}
-.offline-note{border:3px solid var(--red);background:#000;padding:14px 18px;margin:-14px 0 26px;font:700 13px var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.help{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;background:var(--red);color:#000;padding:20px 24px;margin-bottom:34px}
+.help small{font:700 12px var(--mono);letter-spacing:.04em;display:block}
+.help .num{display:block;font:400 clamp(30px,7vw,54px)/1.05 var(--head);letter-spacing:-.01em;margin:4px 0;animation:flash 1.4s steps(1,end) infinite}
+.help .call{background:#000;color:#fff;border:1px solid #000;padding:16px 30px;font:700 17px var(--mono);letter-spacing:.04em;text-decoration:none;display:inline-block}
+.help .call:hover{background:#fff;color:#000;border-color:#fff}
+@keyframes flash{0%,60%{color:#000}61%,100%{color:#fff}}
+@media(prefers-reduced-motion:reduce){.help .num{animation:none}}
+.offline-note{border:1px solid var(--red);background:#000;padding:14px 18px;margin:-14px 0 26px;font:700 13px var(--mono)}
 body.offline .app{opacity:.3;filter:grayscale(1);pointer-events:none;user-select:none}
 .callbar{display:none}
 @media(max-width:760px){.help{grid-template-columns:1fr}.help .call{text-align:center}
- .callbar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--red);color:#000;text-align:center;padding:16px;font:700 16px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;border-top:3px solid #fff}}
+ .callbar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--red);color:#000;text-align:center;padding:16px;font:700 16px var(--mono);letter-spacing:.04em;text-decoration:none}}
 </style>
 <section class="help" aria-label="Emergency helpline"><div><small>Emergency helpline &middot; works without internet</small><span class="num">9711077372</span><small>Tap call to speak to someone now</small></div>
 <a class="call" href="tel:+919711077372">Call now</a></section>
@@ -21,7 +22,7 @@ body.offline .app{opacity:.3;filter:grayscale(1);pointer-events:none;user-select
 <ul class="steps"><li><b>1</b>Enter your postal code so we can place you in a response zone.</li><li><b>2</b>Take a live photo of your surroundings. Photos from your gallery are not accepted.</li><li><b>3</b>Send the request. Officers are routed to the busiest zones first.</li></ul></div>
 {% if existing %}<div class="card"><h2>Request received</h2><p class="mut">You have an open request, so a new one cannot be submitted yet.</p>
 <p><b>Zone {{zone}}</b><br><span class="mut">Postal code {{existing.pincode}}, sent {{existing.created|date:"d M, H:i"}}</span></p><img src="{{existing.image.url}}" style="width:100%;border:2px solid var(--line)" alt="Your photo">
-<p class="mut" style="margin-bottom:0">You can submit again once the RPF marks it resolved.</p></div>{% else %}<form method="post" class="card">{% csrf_token %}
+<p class="mut" style="margin-bottom:0">You can submit again once the NDRF marks it resolved.</p></div>{% else %}<form method="post" class="card">{% csrf_token %}
 <label>Postal code</label><input name="pincode" id="pin" inputmode="numeric" maxlength="6" required placeholder="e.g. 560001" autocomplete="off">
 <div style="display:flex;gap:10px;align-items:center;margin:-6px 0 14px"><button type="button" id="gpsbtn" class="ghost" style="padding:8px 14px">Use live location</button><span id="loc" class="mut" style="font-size:13px">Enter your 6-digit code.</span></div>
 <input type="hidden" name="acc" id="acc"><input type="hidden" name="src" id="src"><input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon"><input type="hidden" name="image_data" id="img">
