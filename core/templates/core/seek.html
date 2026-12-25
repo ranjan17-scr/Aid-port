@@ -8,14 +8,13 @@
 @keyframes glow{0%,100%{box-shadow:0 0 8px 0 rgba(255,31,31,.25)}50%{box-shadow:0 0 30px 6px rgba(255,31,31,.6)}}
 @media(prefers-reduced-motion:reduce){.help{animation:none;box-shadow:0 0 18px 2px rgba(255,31,31,.4)}}
 .offline-note{border:1px solid var(--red);background:#000;padding:14px 18px;margin:-14px 0 26px;font:700 13px var(--mono)}
-body.offline .app{opacity:.3;filter:grayscale(1);pointer-events:none;user-select:none}
 .callbar{display:none}
 @media(max-width:760px){.help{grid-template-columns:1fr}.help .call{text-align:center}
  .callbar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--red);color:#000;text-align:center;padding:16px;font:700 16px var(--mono);letter-spacing:.04em;text-decoration:none}}
 </style>
 <section class="help" aria-label="Emergency helpline"><div><small>Emergency helpline &middot; works without internet</small><span class="num">9711077372</span><small>Tap call to speak to someone now</small></div>
 <a class="call" href="tel:+919711077372">Call now</a></section>
-<div class="offline-note" id="offline" hidden>You are offline. Reporting needs internet and is paused. The helpline above still works: call now.</div>
+<div class="offline-note" id="offline" hidden>You are offline. You can still fill in and capture your report: it is saved on your phone and sent automatically when you are back online. The helpline above works too.</div>
 <a class="callbar" href="tel:+919711077372">Call helpline 9711077372</a>
 <div class="split app"><div style="padding-top:12px"><h1>Need help? Report it here.</h1>
 <p class="mut" style="font-size:17px">Your report reaches the nearest NDRF team and is prioritised by how many people around you are affected.</p>
@@ -23,6 +22,7 @@ body.offline .app{opacity:.3;filter:grayscale(1);pointer-events:none;user-select
 {% if existing %}<div class="card"><h2>Request received</h2><p class="mut">You have an open request, so a new one cannot be submitted yet.</p>
 <p><b>Zone {{zone}}</b><br><span class="mut">Postal code {{existing.pincode}}, sent {{existing.created|date:"d M, H:i"}}</span></p><img src="{{existing.image.url}}" style="width:100%;border:2px solid var(--line)" alt="Your photo">
 <p class="mut" style="margin-bottom:0">You can submit again once the NDRF marks it resolved.</p></div>{% else %}<form method="post" class="card">{% csrf_token %}
+<div class="msg error" id="err" hidden></div>
 <label>Postal code</label><input name="pincode" id="pin" inputmode="numeric" maxlength="6" required placeholder="e.g. 560001" autocomplete="off">
 <div style="display:flex;gap:10px;align-items:center;margin:-6px 0 14px"><button type="button" id="gpsbtn" class="ghost" style="padding:8px 14px">Use live location</button><span id="loc" class="mut" style="font-size:13px">Enter your 6-digit code.</span></div>
 <input type="hidden" name="acc" id="acc"><input type="hidden" name="src" id="src"><input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon"><input type="hidden" name="image_data" id="img">
@@ -31,7 +31,8 @@ body.offline .app{opacity:.3;filter:grayscale(1);pointer-events:none;user-select
 <div class="cam" id="cam"><video id="vid" autoplay playsinline muted hidden></video><img id="shot" hidden alt="Captured photo"><span id="camMsg" style="padding:20px">Camera is off</span></div>
 <div style="display:flex;gap:10px;margin-bottom:14px"><button type="button" id="start">Open camera</button><button type="button" id="snap" class="ghost" hidden>Capture</button><button type="button" id="retake" class="ghost" hidden>Retake</button></div>
 <label>What is happening? (optional)</label><textarea name="note" rows="2" maxlength="300"></textarea>
-<button id="send" style="width:100%" disabled>Send request</button></form>{% endif %}</div>{% endblock %}
+<button id="send" style="width:100%" disabled>Send request</button></form>
+<div class="card" id="queuedcard" hidden><h2>Saved on your phone</h2><p class="mut">There is no connection right now, so your report is stored on this phone. It will be sent automatically as soon as you are back online. Keep this page open if you can, or open it again later.</p><p class="mut">In an emergency, do not wait. Call the helpline.</p><a class="btn" href="tel:+919711077372">Call 9711077372</a></div>{% endif %}</div>{% endblock %}
 {% block js %}{% if not existing %}<script>
 const $=id=>document.getElementById(id);let stream,gpsOk=false;
 function ready(){$('send').disabled=!($('img').value&&$('lat').value)}
@@ -42,6 +43,7 @@ function gps(){return new Promise(res=>{
   ()=>res(false),{enableHighAccuracy:true,timeout:15000,maximumAge:0})})}
 async function postal(){
  if(gpsOk||!/^\d{6}$/.test($('pin').value))return;
+ if(!navigator.onLine){$('loc').textContent='You are offline. Allow location access so GPS can place you.';return}
  $('loc').textContent='Locating from postal code...';
  try{const r=await fetch(`https://nominatim.openstreetmap.org/search?postalcode=${$('pin').value}&country=India&format=json&limit=1`);const d=await r.json();
   if(d[0]){$('lat').value=d[0].lat;$('lon').value=d[0].lon;$('src').value='postal';$('acc').value='';$('loc').textContent='Approximate location from postal code. Allow live location for better accuracy.';ready();return}}catch(e){}
@@ -61,8 +63,40 @@ $('snap').onclick=()=>{const v=$('vid'),k=Math.min(1,1280/v.videoWidth),c=docume
  const u=c.toDataURL('image/jpeg',.8);$('img').value=u;$('shot').src=u;$('shot').hidden=false;$('vid').hidden=true;
  stream.getTracks().forEach(t=>t.stop());$('snap').hidden=true;$('retake').hidden=false;gps();ready()};
 $('retake').onclick=()=>{$('img').value='';ready();$('start').click()};
+$('send').form.addEventListener('submit',async function(ev){
+ ev.preventDefault();if($('send').disabled)return;
+ var f=this,err=$('err');err.hidden=true;
+ var data={pincode:$('pin').value.trim(),phone:$('phone').value,lat:$('lat').value,lon:$('lon').value,src:$('src').value,acc:$('acc').value,note:f.elements.note.value,image_data:$('img').value};
+ if(!/^\d{6}$/.test(data.pincode)||data.phone.replace(/\D/g,'').length<10){err.textContent='Enter a 6-digit postal code and a 10-digit mobile number.';err.hidden=false;return}
+ $('send').disabled=true;
+ try{
+  if((await qAll()).length)throw {msg:'You already have a report waiting to be sent.'};
+  if(!navigator.onLine)throw 'offline';
+  var r=await fetch('/api/report/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'same-origin'});
+  var j=await r.json();
+  if(j.ok){location.reload();return}
+  err.textContent=j.error;err.hidden=false;$('send').disabled=false;
+ }catch(e){
+  if(e&&e.msg){err.textContent=e.msg;err.hidden=false;return}
+  await qAdd(data);
+  if('serviceWorker' in navigator&&'SyncManager' in window){try{var reg=await navigator.serviceWorker.ready;await reg.sync.register('send-report')}catch(_){}}
+  refreshQueue();
+ }
+});
 </script>{% endif %}<script>
-(function(){var app=document.querySelector('.app'),note=document.getElementById('offline');
-function u(){var on=navigator.onLine;document.body.classList.toggle('offline',!on);note.hidden=on;if(app)app.inert=!on}
-addEventListener('online',u);addEventListener('offline',u);u()})();
+var DBN='aidport-queue',STORE='reports';
+function idb(){return new Promise(function(res,rej){var q=indexedDB.open(DBN,1);q.onupgradeneeded=function(){q.result.createObjectStore(STORE,{keyPath:'id',autoIncrement:true})};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})}
+function qAll(){return idb().then(function(db){return new Promise(function(res,rej){var r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})})}
+function qAdd(data){return idb().then(function(db){return new Promise(function(res,rej){var r=db.transaction(STORE,'readwrite').objectStore(STORE).add({data:data,at:Date.now()});r.onsuccess=function(){res()};r.onerror=function(){rej(r.error)}})})}
+function qDel(id){return idb().then(function(db){return new Promise(function(res,rej){var r=db.transaction(STORE,'readwrite').objectStore(STORE).delete(id);r.onsuccess=function(){res()};r.onerror=function(){rej(r.error)}})})}
+function refreshQueue(){qAll().then(function(a){var c=document.getElementById('queuedcard'),f=document.querySelector('form.card');if(!c)return;c.hidden=!a.length;if(f)f.hidden=!!a.length}).catch(function(){})}
+async function flush(){
+ var sent=0,items;try{items=await qAll()}catch(e){return}
+ for(var i=0;i<items.length;i++){var it=items[i],r;
+  try{r=await fetch('/api/report/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(it.data),credentials:'same-origin'})}catch(e){break}
+  if(r.ok){sent++;await qDel(it.id)}else if(r.status===409||r.status===400){await qDel(it.id)}else break}
+ if(sent)location.reload();else refreshQueue()}
+function net(){var on=navigator.onLine;document.getElementById('offline').hidden=on;if(on)flush()}
+addEventListener('online',net);addEventListener('offline',net);net();refreshQueue();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='queue-flushed')location.reload()})}
 </script>{% endblock %}
