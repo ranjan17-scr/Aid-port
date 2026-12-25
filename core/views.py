@@ -72,7 +72,7 @@ def allocate(n, counts):
 def signup(request):
     form = UserCreationForm(request.POST or None)
     if request.method == "POST":
-        if request.POST.get("code") != settings.RPF_INVITE_CODE: messages.error(request, "Invalid RPF invite code.")
+        if request.POST.get("code") != settings.NDRF_INVITE_CODE: messages.error(request, "Invalid NDRF invite code.")
         elif form.is_valid():
             u = form.save(); Officer.objects.create(user=u); login(request, u); return redirect("dashboard")
     return render(request, "core/signup.html", {"form": form})
