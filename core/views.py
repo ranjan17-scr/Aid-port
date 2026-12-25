@@ -9,7 +9,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.http import HttpResponse
+from pathlib import Path
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
 from .models import Report, Officer, StoredFile
@@ -29,36 +31,58 @@ def live_photo(data):
         return ContentFile(raw, name=uuid4().hex + ".jpg")
     except Exception: return None
 
+def submit_report(request, p, device):
+    """Shared by the normal form and the offline-queue API. Returns {"ok", "code", "error"}."""
+    img = live_photo(p.get("image_data", "") or "")
+    try: lat, lon = float(p["lat"]), float(p["lon"])
+    except (KeyError, ValueError, TypeError): lat = lon = None
+    pin = str(p.get("pincode", "")).strip(); phone = "".join(c for c in str(p.get("phone", "")) if c.isdigit())[-10:]
+    if not (pin.isdigit() and len(pin) == 6) or len(phone) != 10 or lat is None or not img:
+        return {"ok": False, "code": "invalid", "error": "Enter a valid postal code, a 10-digit mobile number, allow location, and capture a live photo."}
+    if Report.objects.filter(resolved=False).filter(Q(phone=phone) | Q(device=device)).exists():
+        return {"ok": False, "code": "duplicate", "error": "You already have an open request. Only one request per person is allowed until it is resolved."}
+    q, r = hx.zone_of(lat, lon)
+    src = p.get("src") if p.get("src") in ("gps", "postal") else "postal"
+    raw = img.read(); img.seek(0); people = count_people(raw)
+    try: acc = float(p.get("acc")) if src == "gps" else None
+    except (ValueError, TypeError): acc = None
+    try:
+        with transaction.atomic():
+            Report.objects.create(people_count=people, loc_source=src, accuracy=acc, phone=phone, device=device, pincode=pin, lat=lat, lon=lon, q=q, r=r, image=img, note=str(p.get("note", ""))[:300])
+    except IntegrityError:
+        return {"ok": False, "code": "duplicate", "error": "You already have an open request."}
+    messages.success(request, f"Request received for zone {zone_for(q, r, lat, lon).code}." + (f" {people} people detected in your photo." if people else "") + " Help is being coordinated.")
+    return {"ok": True}
+
 def seek(request):
     device = request.COOKIES.get("aid_device") or uuid4().hex
     done = False
     if request.method == "POST":
-        p = request.POST; img = live_photo(p.get("image_data", ""))
-        try: lat, lon = float(p["lat"]), float(p["lon"])
-        except (KeyError, ValueError): lat = lon = None
-        pin = p.get("pincode", "").strip(); phone = "".join(c for c in p.get("phone", "") if c.isdigit())[-10:]
-        if not (pin.isdigit() and len(pin) == 6) or len(phone) != 10 or lat is None or not img:
-            messages.error(request, "Enter a valid postal code, a 10-digit mobile number, allow location, and capture a live photo.")
-        elif Report.objects.filter(resolved=False).filter(Q(phone=phone) | Q(device=device)).exists():
-            messages.error(request, "You already have an open request. Only one request per person is allowed until it is resolved.")
-        else:
-            q, r = hx.zone_of(lat, lon)
-            src = p.get("src") if p.get("src") in ("gps", "postal") else "postal"
-            raw = img.read(); img.seek(0); people = count_people(raw)
-            try: acc = float(p.get("acc")) if src == "gps" else None
-            except ValueError: acc = None
-            try:
-                with transaction.atomic():
-                    Report.objects.create(people_count=people, loc_source=src, accuracy=acc, phone=phone, device=device, pincode=pin, lat=lat, lon=lon, q=q, r=r, image=img, note=p.get("note", "")[:300])
-                messages.success(request, f"Request received for zone {zone_for(q, r, lat, lon).code}." + (f" {people} people detected in your photo." if people else "") + " Help is being coordinated.")
-                done = True
-            except IntegrityError:
-                messages.error(request, "You already have an open request.")
+        res = submit_report(request, request.POST, device)
+        if res["ok"]: done = True
+        else: messages.error(request, res["error"])
     if done: resp = redirect("seek")
     else:
         ex = Report.objects.filter(resolved=False, device=device).first()
         resp = render(request, "core/seek.html", {"existing": ex, "zone": zone_for(ex.q, ex.r).code if ex else ""})
     resp.set_cookie("aid_device", device, max_age=31536000, samesite="Lax")
+    return resp
+
+@csrf_exempt  # anonymous public submission; also called by the service worker in the background
+@require_POST
+def api_report(request):
+    try: p = json.loads(request.body or b"{}")
+    except ValueError: p = None
+    if not isinstance(p, dict): return JsonResponse({"ok": False, "code": "invalid", "error": "Bad request."}, status=400)
+    device = request.COOKIES.get("aid_device") or uuid4().hex
+    res = submit_report(request, p, device)
+    resp = JsonResponse(res, status=200 if res["ok"] else (409 if res["code"] == "duplicate" else 400))
+    resp.set_cookie("aid_device", device, max_age=31536000, samesite="Lax")
+    return resp
+
+def service_worker(request):
+    js = (Path(__file__).parent / "assets" / "sw.js").read_text(encoding="utf-8")
+    resp = HttpResponse(js, content_type="application/javascript"); resp["Cache-Control"] = "no-cache"; resp["Service-Worker-Allowed"] = "/"
     return resp
 
 def allocate(n, counts):
