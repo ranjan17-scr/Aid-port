@@ -3,7 +3,7 @@ Disaster incident clustering and hotspot detection system with live location tra
 A dual-interface web platform where affected citizens report disasters with live images and GPS location or Postal code, while NDRF teams receive a consolidated map view to monitor hotspots and deploy resources to the right zones instantly.
 
 ## Features :
-- `New`: Reporting works offline after loading the site once, saves and queues the report on device and uploads it when connected.
+- `New`Reporting works offline after loading the site once, saves and queues the report on device and uploads it when connected.
 - Displays the NDRF helpline number to report on call.
 - Divides the map into hexagonal zones of about 11sq.km areas for accessibility.
 - Scans number of people in a picture and adds them to report numbers, thus not everyone needs to have a smartphone with them.
